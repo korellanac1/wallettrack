@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>WalletTrack</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#F5F2EC;--surface:#FFFDF8;--ink:#1C1A15;--muted:#8A8479;
+    --border:#E8E4DC;--accent:#C8873A;--green:#3AC87F;--red:#C83A3A;
+  }
+  body{font-family:'Lora','Georgia',serif;background:var(--bg);color:var(--ink);min-height:100vh}
+  nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 32px;position:sticky;top:0;z-index:100}
+  .nav-inner{max-width:1100px;margin:0 auto;display:flex;align-items:center;height:58px;gap:28px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-0.5px;margin-right:8px;text-decoration:none;color:var(--ink)}
+  .nav-btn{background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;font-family:inherit;font-size:14px;color:var(--muted);padding:4px 0;margin-bottom:-1px;transition:all .15s}
+  .nav-btn.active{font-weight:700;color:var(--ink);border-bottom-color:var(--accent)}
+  .nav-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .sync-btn{background:var(--accent);color:#fff;border:none;cursor:pointer;padding:6px 16px;border-radius:7px;font-size:12px;font-weight:700;font-family:inherit}
+  .status-dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block;margin-right:5px}
+  .status-txt{font-family:'DM Mono',monospace;font-size:11px;color:var(--green)}
+  .warn-btn{background:none;border:none;cursor:pointer;font-size:11px;color:var(--accent);font-weight:600;font-family:inherit}
+
+  main{max-width:1100px;margin:0 auto;padding:32px}
+  .view{display:none}.view.active{display:block}
+
+  /* KPI grid */
+  .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:28px}
+  .kpi{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px 22px}
+  .kpi-icon{font-size:24px;margin-bottom:10px}
+  .kpi-val{font-size:22px;font-weight:700;letter-spacing:-0.5px}
+  .kpi-label{font-size:11px;color:var(--muted);margin-top:3px}
+
+  /* Chart rows */
+  .row2{display:grid;gap:16px;margin-bottom:16px}
+  .row2-a{grid-template-columns:1.1fr 1fr}
+  .row2-b{grid-template-columns:1fr 1fr}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px}
+  .card-title{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:20px}
+
+  /* Week bars */
+  .week-bars{display:flex;gap:8px;align-items:flex-end;height:110px}
+  .week-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px}
+  .week-val{font-size:10px;color:var(--muted);font-family:'DM Mono',monospace;height:14px;text-align:center}
+  .week-bar{width:100%;border-radius:5px 5px 3px 3px;transition:height .4s ease;min-height:4px}
+  .week-day{font-size:10px;color:var(--muted);text-transform:capitalize}
+  .week-day.today{color:var(--accent);font-weight:700}
+
+  /* Cat legend */
+  .cat-row{display:flex;gap:16px;align-items:center}
+  .cat-legend{flex:1;display:flex;flex-direction:column;gap:7px}
+  .cat-item{display:flex;align-items:center;gap:7px;font-size:12px}
+  .cat-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+  .cat-name{color:var(--muted);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cat-pct{font-family:'DM Mono',monospace;font-weight:700;font-size:11px}
+
+  /* Top comercios */
+  .comercio-list{display:flex;flex-direction:column;gap:13px}
+  .comercio-item{}
+  .comercio-header{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px}
+  .comercio-name{font-weight:500}
+  .comercio-val{font-family:'DM Mono',monospace;color:var(--accent);font-weight:700}
+  .bar-track{height:4px;background:var(--border);border-radius:99px}
+  .bar-fill{height:100%;background:var(--accent);border-radius:99px;transition:width .5s ease}
+
+  /* Table */
+  .table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+  table{width:100%;border-collapse:collapse}
+  thead tr{background:var(--bg)}
+  th{padding:11px 18px;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em;border-bottom:1px solid var(--border)}
+  th:nth-child(n+3){text-align:right}
+  td{padding:12px 18px;border-bottom:1px solid var(--border);font-size:14px}
+  td:nth-child(n+3){text-align:right}
+  tr:hover td{background:var(--bg)}
+  .td-date{font-size:12px;color:var(--muted);font-family:'DM Mono',monospace}
+  .td-monto{font-family:'DM Mono',monospace;font-weight:700;color:var(--accent)}
+  .td-src{font-size:11px;color:var(--muted)}
+  .tag{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:700}
+
+  /* Setup */
+  .setup-max{max-width:680px}
+  .step{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;margin-bottom:16px}
+  .step-header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .step-num{font-family:'DM Mono',monospace;font-size:11px;font-weight:700;color:var(--accent);background:#FFF0DC;padding:3px 10px;border-radius:20px}
+  .step-title{font-size:15px;font-weight:700}
+  .step p{color:var(--muted);font-size:13px;line-height:1.8;margin-bottom:10px}
+  .step ol{color:var(--muted);font-size:13px;line-height:2.4;padding-left:18px}
+  .step ol strong{color:var(--ink)}
+  .code-box{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px 16px;font-size:12px;color:var(--muted);font-family:'DM Mono',monospace}
+  .url-row{display:flex;gap:10px;margin-top:10px}
+  .url-input{flex:1;background:var(--bg);border:1px solid var(--border);color:var(--ink);padding:10px 14px;border-radius:8px;font-size:13px;outline:none;font-family:'DM Mono',monospace}
+  .connect-btn{background:var(--accent);color:#fff;border:none;cursor:pointer;padding:10px 22px;border-radius:8px;font-size:13px;font-weight:700;font-family:inherit}
+  .success-msg{color:var(--green);font-size:12px;margin-top:10px;font-family:'DM Mono',monospace}
+  .info-box{background:#F0F7FF;border:1px solid #B8D4F0;border-radius:10px;padding:16px;margin-bottom:12px}
+  .info-box p{color:#3A7FC8 !important;font-weight:700;margin-bottom:8px}
+  .info-box ol{color:var(--ink) !important}
+  .tip-box{background:#FFF8F0;border:1px solid #F0D8B0;border-radius:10px;padding:14px;font-size:12px;color:#8A6030;line-height:1.7}
+  pre{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-size:11px;font-family:'DM Mono',monospace;overflow-x:auto;margin-top:8px}
+
+  @media(max-width:800px){
+    .kpi-grid{grid-template-columns:repeat(2,1fr)}
+    .row2{grid-template-columns:1fr !important}
+    nav{padding:0 16px}
+    main{padding:20px 16px}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <a class="logo" href="#">💳 WalletTrack</a>
+    <button class="nav-btn active" onclick="showView('dashboard')">Dashboard</button>
+    <button class="nav-btn" onclick="showView('transacciones')">Transacciones</button>
+    <button class="nav-btn" onclick="showView('configurar')">⚙ Configurar</button>
+    <div class="nav-right">
+      <span id="status-area"></span>
+      <button class="sync-btn" id="sync-btn" onclick="syncData()" style="display:none">↻ Sync</button>
+    </div>
+  </div>
+</nav>
+
+<main>
+
+<!-- DASHBOARD -->
+<div class="view active" id="view-dashboard">
+  <div class="kpi-grid">
+    <div class="kpi"><div class="kpi-icon">📅</div><div class="kpi-val" id="kpi-month">$0</div><div class="kpi-label">Este mes</div></div>
+    <div class="kpi"><div class="kpi-icon">📆</div><div class="kpi-val" id="kpi-week">$0</div><div class="kpi-label">Esta semana</div></div>
+    <div class="kpi"><div class="kpi-icon">🔺</div><div class="kpi-val" id="kpi-max">$0</div><div class="kpi-label">Mayor gasto</div></div>
+    <div class="kpi"><div class="kpi-icon">🏪</div><div class="kpi-val" id="kpi-stores">0</div><div class="kpi-label">Comercios únicos</div></div>
+  </div>
+
+  <div class="row2 row2-a">
+    <div class="card">
+      <div class="card-title">Semana actual <span id="week-total" style="float:right;color:var(--accent);font-family:'DM Mono',monospace;font-size:14px"></span></div>
+      <div class="week-bars" id="week-bars"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Por categoría — mes</div>
+      <div class="cat-row">
+        <canvas id="donut-chart" width="130" height="130" style="flex-shrink:0"></canvas>
+        <div class="cat-legend" id="cat-legend"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row2 row2-b">
+    <div class="card">
+      <div class="card-title">Últimos 6 meses</div>
+      <canvas id="monthly-chart" height="140"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">Top comercios — mes</div>
+      <div class="comercio-list" id="comercio-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- TRANSACCIONES -->
+<div class="view" id="view-transacciones">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+    <h2 style="font-size:20px;font-weight:700">Transacciones</h2>
+    <span id="txn-count" style="font-family:'DM Mono',monospace;font-size:12px;color:var(--muted)"></span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th style="text-align:left">Comercio</th>
+        <th style="text-align:left">Fecha</th>
+        <th>Monto</th>
+        <th>Categoría</th>
+        <th>Fuente</th>
+      </tr></thead>
+      <tbody id="txn-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- CONFIGURAR -->
+<div class="view" id="view-configurar">
+  <div class="setup-max">
+    <h2 style="font-size:22px;font-weight:700;margin-bottom:8px">Configuración</h2>
+    <p style="color:var(--muted);font-size:14px;margin-bottom:32px;line-height:1.7">Conecta Apple Wallet → Google Sheets → este dashboard en 3 pasos.</p>
+
+    <div class="step">
+      <div class="step-header"><span class="step-num">01</span><span class="step-title">Pegar el Apps Script en Google Sheets</span></div>
+      <p>Abre Google Sheets → <strong style="color:var(--ink)">Extensiones → Apps Script</strong>. Borra el contenido por defecto y pega el código del archivo <code style="font-family:'DM Mono',monospace;background:var(--bg);padding:2px 6px;border-radius:4px">apps-script.gs</code> que descargaste.</p>
+      <div class="code-box">El script crea la hoja "Transacciones" automáticamente, detecta categorías por nombre de comercio y expone el endpoint para recibir datos desde iOS.</div>
+    </div>
+
+    <div class="step">
+      <div class="step-header"><span class="step-num">02</span><span class="step-title">Publicar como Web App y pegar la URL aquí</span></div>
+      <ol>
+        <li>En Apps Script: <strong>Implementar → Nueva implementación</strong></li>
+        <li>Tipo: <strong>Aplicación web</strong></li>
+        <li>Ejecutar como: <strong>Yo</strong></li>
+        <li>Acceso: <strong>Cualquier usuario</strong></li>
+        <li>Clic en <strong>Implementar</strong> → autoriza los permisos → copia la URL</li>
+      </ol>
+      <div style="margin-top:16px">
+        <label style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted)">URL del Apps Script</label>
+        <div class="url-row">
+          <input class="url-input" id="script-url" placeholder="https://script.google.com/macros/s/..."/>
+          <button class="connect-btn" onclick="connectSheets()">Conectar</button>
+        </div>
+        <p class="success-msg" id="connect-msg" style="display:none"></p>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-header"><span class="step-num">03</span><span class="step-title">Crear el Atajo en tu iPhone</span></div>
+      <p>El activador "Transacción" de Apple Shortcuts detecta cada pago de tu wallet y lo envía automáticamente a Google Sheets.</p>
+      <div class="info-box">
+        <p>Pasos en la app Atajos del iPhone:</p>
+        <ol>
+          <li>Abre <strong>Atajos</strong> → pestaña <strong>Automatización</strong> → toca <strong>+</strong></li>
+          <li>Busca y selecciona <strong>"Transacción"</strong></li>
+          <li>Selecciona tu tarjeta → activa <strong>"Ejecutar inmediatamente"</strong></li>
+          <li>Toca <strong>Nueva automatización en blanco</strong></li>
+          <li>Agrega acción: <strong>Obtener contenido de URL</strong></li>
+          <li>Pega tu URL del Apps Script como destino</li>
+          <li>Método: <strong>POST</strong> · Tipo: <strong>JSON</strong></li>
+          <li>Agrega los campos del cuerpo (ver abajo)</li>
+          <li>Toca <strong>Listo</strong></li>
+        </ol>
+        <pre>{
+  "comercio": [Comerciante],
+  "monto":    [Monto],
+  "fecha":    [Fecha actual → formato yyyy-MM-dd],
+  "fuente":   "Apple Wallet",
+  "nota":     ""
+}</pre>
+      </div>
+      <div class="tip-box"><strong>💡 Tip:</strong> En el paso 8, los valores entre [ ] son variables dinámicas — toca el campo y selecciona la variable correspondiente de "Entrada del atajo" (Comerciante, Monto) y "Fecha" con el formato <code style="font-family:'DM Mono',monospace">yyyy-MM-dd</code>.</div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ── Datos & constantes ────────────────────────────────────────
+const CATS   = ["Alimentación","Transporte","Entretenimiento","Salud","Ropa","Tecnología","Hogar","Educación","Otros"];
+const ICONS  = ["🛒","🚌","🎬","💊","👕","💻","🏠","📚","📦"];
+const COLORS = ["#C8873A","#3A7FC8","#883AC8","#3AC87F","#C83A7F","#3AC8C8","#C8C83A","#C85A3A","#8A8479"];
+
+const DEMO = [
+  {id:"TXN-1",comercio:"Jumbo",fecha:"2026-03-10",monto:34500,categoria:"Alimentación",fuente:"Demo"},
+  {id:"TXN-2",comercio:"Shell",fecha:"2026-03-10",monto:18000,categoria:"Transporte",fuente:"Demo"},
+  {id:"TXN-3",comercio:"Netflix",fecha:"2026-03-09",monto:8990,categoria:"Entretenimiento",fuente:"Demo"},
+  {id:"TXN-4",comercio:"Farmacia Cruz Verde",fecha:"2026-03-08",monto:12400,categoria:"Salud",fuente:"Demo"},
+  {id:"TXN-5",comercio:"Uber",fecha:"2026-03-08",monto:4200,categoria:"Transporte",fuente:"Demo"},
+  {id:"TXN-6",comercio:"Rappi",fecha:"2026-03-07",monto:9800,categoria:"Alimentación",fuente:"Demo"},
+  {id:"TXN-7",comercio:"H&M",fecha:"2026-03-06",monto:42000,categoria:"Ropa",fuente:"Demo"},
+  {id:"TXN-8",comercio:"Steam",fecha:"2026-03-05",monto:15000,categoria:"Entretenimiento",fuente:"Demo"},
+  {id:"TXN-9",comercio:"Costanera Center",fecha:"2026-03-04",monto:55000,categoria:"Hogar",fuente:"Demo"},
+  {id:"TXN-10",comercio:"Starbucks",fecha:"2026-03-04",monto:5200,categoria:"Alimentación",fuente:"Demo"},
+  {id:"TXN-11",comercio:"Lider",fecha:"2026-02-28",monto:29000,categoria:"Alimentación",fuente:"Demo"},
+  {id:"TXN-12",comercio:"Copec",fecha:"2026-02-22",monto:20000,categoria:"Transporte",fuente:"Demo"},
+  {id:"TXN-13",comercio:"Spotify",fecha:"2026-02-20",monto:4990,categoria:"Entretenimiento",fuente:"Demo"},
+  {id:"TXN-14",comercio:"Jumbo",fecha:"2026-01-15",monto:31000,categoria:"Alimentación",fuente:"Demo"},
+  {id:"TXN-15",comercio:"Uber",fecha:"2026-01-10",monto:5500,categoria:"Transporte",fuente:"Demo"},
+];
+
+let txns = DEMO;
+let donutChart = null;
+let monthlyChart = null;
+
+// ── Formatters ────────────────────────────────────────────────
+const fmt = n => new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP",maximumFractionDigits:0}).format(n||0);
+const fmtShort = n => n>=1000000?`$${(n/1e6).toFixed(1)}M`:n>=1000?`$${Math.round(n/1000)}K`:fmt(n);
+const fmtDate = d => { try{return new Date(d+"T12:00:00").toLocaleDateString("es-CL",{day:"2-digit",month:"short"})}catch(_){return d}};
+
+// ── Nav ───────────────────────────────────────────────────────
+function showView(name) {
+  document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+  document.getElementById("view-"+name).classList.add("active");
+  document.querySelectorAll(".nav-btn").forEach((b,i)=>{
+    b.classList.toggle("active", ["dashboard","transacciones","configurar"][i]===name);
+  });
+  if(name==="transacciones") renderTable();
+}
+
+// ── Google Sheets connection ──────────────────────────────────
+const STORAGE_KEY = "wt_script_url";
+
+function connectSheets() {
+  const url = document.getElementById("script-url").value.trim();
+  if(!url) return;
+  localStorage.setItem(STORAGE_KEY, url);
+  syncData(url);
+}
+
+async function syncData(url) {
+  url = url || localStorage.getItem(STORAGE_KEY);
+  if(!url) return;
+  document.getElementById("sync-btn").textContent = "…";
+  try {
+    const r = await fetch(url+"?action=transactions");
+    const d = await r.json();
+    if(d.ok && d.transactions?.length) {
+      txns = d.transactions.map(t=>({...t, monto:parseFloat(t.monto)||0}));
+      setConnected(true);
+      renderAll();
+      const msg = document.getElementById("connect-msg");
+      msg.textContent = "✓ Conectado · " + new Date().toLocaleTimeString("es-CL");
+      msg.style.display = "block";
+    }
+  } catch(e) {
+    setConnected(false);
+  }
+  document.getElementById("sync-btn").textContent = "↻ Sync";
+}
+
+function setConnected(ok) {
+  const area = document.getElementById("status-area");
+  const btn  = document.getElementById("sync-btn");
+  if(ok) {
+    area.innerHTML = `<span class="status-dot"></span><span class="status-txt">Sheets conectado</span>`;
+    btn.style.display = "inline-block";
+  } else {
+    area.innerHTML = `<button class="warn-btn" onclick="showView('configurar')">⚠ Sin conexión — Configurar</button>`;
+    btn.style.display = "none";
+  }
+}
+
+// ── Render all ────────────────────────────────────────────────
+function renderAll() {
+  renderKPIs();
+  renderWeekBars();
+  renderDonut();
+  renderMonthly();
+  renderTopComercio();
+}
+
+function renderKPIs() {
+  const now = new Date();
+  const thisM = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+  const weekAgo = new Date(now - 7*24*60*60*1000);
+
+  const monthT = txns.filter(t=>(t.fecha||"").slice(0,7)===thisM).reduce((s,t)=>s+t.monto,0);
+  const weekT  = txns.filter(t=>new Date(t.fecha+"T12:00:00")>=weekAgo).reduce((s,t)=>s+t.monto,0);
+  const maxT   = Math.max(0,...txns.map(t=>t.monto));
+  const stores = new Set(txns.map(t=>t.comercio)).size;
+
+  document.getElementById("kpi-month").textContent = fmt(monthT);
+  document.getElementById("kpi-week").textContent  = fmt(weekT);
+  document.getElementById("kpi-max").textContent   = fmt(maxT);
+  document.getElementById("kpi-stores").textContent = stores;
+}
+
+function renderWeekBars() {
+  const now = new Date();
+  const start = new Date(now); start.setDate(now.getDate()-now.getDay());
+  const days = Array.from({length:7},(_,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);return d.toISOString().slice(0,10);});
+  const totals = days.map(d=>txns.filter(t=>t.fecha===d).reduce((s,t)=>s+t.monto,0));
+  const maxVal = Math.max(1,...totals);
+  const weekSum = totals.reduce((a,b)=>a+b,0);
+  document.getElementById("week-total").textContent = fmt(weekSum);
+
+  const container = document.getElementById("week-bars");
+  container.innerHTML = days.map((d,i)=>{
+    const h = Math.max(4, Math.round((totals[i]/maxVal)*84));
+    const isToday = d===now.toISOString().slice(0,10);
+    const dayName = new Date(d+"T12:00:00").toLocaleDateString("es-CL",{weekday:"short"});
+    return `<div class="week-col">
+      <div class="week-val">${totals[i]>0?fmtShort(totals[i]):""}</div>
+      <div class="week-bar" style="height:${h}px;background:${isToday?"#C8873A":totals[i]>0?"#C8873A88":"#E8E4DC"}"></div>
+      <div class="week-day${isToday?" today":""}">${dayName}</div>
+    </div>`;
+  }).join("");
+}
+
+function renderDonut() {
+  const now = new Date();
+  const thisM = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+  const monthTxns = txns.filter(t=>(t.fecha||"").slice(0,7)===thisM);
+  const total = monthTxns.reduce((s,t)=>s+t.monto,0);
+
+  const data = CATS.map((c,i)=>({name:c,value:monthTxns.filter(t=>t.categoria===c).reduce((s,t)=>s+t.monto,0),color:COLORS[i]})).filter(c=>c.value>0).sort((a,b)=>b.value-a.value);
+
+  if(donutChart) donutChart.destroy();
+  const ctx = document.getElementById("donut-chart").getContext("2d");
+  donutChart = new Chart(ctx,{
+    type:"doughnut",
+    data:{labels:data.map(d=>d.name),datasets:[{data:data.map(d=>d.value),backgroundColor:data.map(d=>d.color),borderWidth:2,borderColor:"#FFFDF8",hoverOffset:4}]},
+    options:{cutout:"60%",plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>" "+fmt(c.raw)}}},animation:{duration:600}}
+  });
+
+  document.getElementById("cat-legend").innerHTML = data.slice(0,5).map(c=>`
+    <div class="cat-item">
+      <div class="cat-dot" style="background:${c.color}"></div>
+      <span class="cat-name">${c.name}</span>
+      <span class="cat-pct" style="color:${c.color}">${total?Math.round(c.value/total*100):0}%</span>
+    </div>`).join("");
+}
+
+function renderMonthly() {
+  const now = new Date();
+  const months = Array.from({length:6},(_,i)=>{const d=new Date(now);d.setMonth(d.getMonth()-5+i);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;});
+  const labels = months.map(m=>new Date(m+"-01").toLocaleDateString("es-CL",{month:"short"}));
+  const values = months.map(m=>txns.filter(t=>(t.fecha||"").slice(0,7)===m).reduce((s,t)=>s+t.monto,0));
+  const thisM  = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+  const colors = months.map(m=>m===thisM?"#C8873A":"#C8873A66");
+
+  if(monthlyChart) monthlyChart.destroy();
+  const ctx = document.getElementById("monthly-chart").getContext("2d");
+  monthlyChart = new Chart(ctx,{
+    type:"bar",
+    data:{labels,datasets:[{data:values,backgroundColor:colors,borderRadius:5,borderSkipped:false}]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>" "+fmt(c.raw)}}},
+      scales:{
+        x:{grid:{display:false},ticks:{color:"#8A8479",font:{size:11}}},
+        y:{display:false,grid:{display:false}}
+      },
+      animation:{duration:600}
+    }
+  });
+}
+
+function renderTopComercio() {
+  const now = new Date();
+  const thisM = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+  const monthTxns = txns.filter(t=>(t.fecha||"").slice(0,7)===thisM);
+  const map = {};
+  monthTxns.forEach(t=>{ map[t.comercio]=(map[t.comercio]||0)+t.monto; });
+  const sorted = Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const maxVal = sorted[0]?.[1]||1;
+
+  document.getElementById("comercio-list").innerHTML = sorted.map(([name,val])=>`
+    <div class="comercio-item">
+      <div class="comercio-header">
+        <span class="comercio-name">${name}</span>
+        <span class="comercio-val">${fmt(val)}</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round(val/maxVal*100)}%"></div></div>
+    </div>`).join("") || "<p style='color:var(--muted);font-size:13px'>Sin datos este mes</p>";
+}
+
+function renderTable() {
+  document.getElementById("txn-count").textContent = txns.length+" registros";
+  document.getElementById("txn-tbody").innerHTML = txns.slice(0,100).map(t=>{
+    const ci = CATS.indexOf(t.categoria);
+    const i  = ci<0?8:ci;
+    return `<tr>
+      <td style="font-weight:600">${t.comercio}</td>
+      <td class="td-date">${fmtDate(t.fecha)}</td>
+      <td class="td-monto">${fmt(t.monto)}</td>
+      <td><span class="tag" style="background:${COLORS[i]}18;color:${COLORS[i]}">${ICONS[i]} ${t.categoria||"Otros"}</span></td>
+      <td class="td-src">${t.fuente||"—"}</td>
+    </tr>`;
+  }).join("");
+}
+
+// ── Init ──────────────────────────────────────────────────────
+window.addEventListener("load", ()=>{
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if(saved) {
+    document.getElementById("script-url").value = saved;
+    syncData(saved);
+  } else {
+    setConnected(false);
+  }
+  renderAll();
+});
+</script>
+</body>
+</html>
